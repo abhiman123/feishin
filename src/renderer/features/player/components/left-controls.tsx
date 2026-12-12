@@ -14,6 +14,7 @@ import {
 } from '/@/renderer/features/albums/components/joined-artists';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
 import { RadioMetadataDisplay } from '/@/renderer/features/player/components/radio-metadata-display';
+import { usePlayerCover } from '/@/renderer/features/player/hooks/use-player-cover';
 import {
     useIsRadioActive,
     useRadioPlayer,
@@ -56,6 +57,7 @@ export const LeftControls = () => {
     );
 
     const currentSong = usePlayerSong();
+    const cover = usePlayerCover(currentSong);
     const isRadioActive = useIsRadioActive();
     const { currentStationArt } = useRadioPlayer();
     const { bindings } = useHotkeySettings();
@@ -174,9 +176,10 @@ export const LeftControls = () => {
                                             enableViewport={false}
                                             explicitStatus={currentSong?.explicitStatus}
                                             fetchPriority="high"
-                                            id={currentSong?.imageId}
+                                            id={cover.id}
                                             itemType={LibraryItem.SONG}
                                             serverId={currentSong?._serverId}
+                                            src={cover.imageUrl}
                                             thumbHash={currentSong?.thumbHash}
                                             type="table"
                                         />

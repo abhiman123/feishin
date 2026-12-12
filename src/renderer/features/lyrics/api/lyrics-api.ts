@@ -4,6 +4,10 @@ import isElectron from 'is-electron';
 import { api } from '/@/renderer/api';
 import { queryKeys } from '/@/renderer/api/query-keys';
 import { getDefaultStructuredIndex } from '/@/renderer/features/lyrics/api/lyrics-utils';
+import {
+    offlineSongs,
+    offlineSongsKey,
+} from '/@/renderer/features/offline-songs/offline-songs-api';
 import { queryClient, QueryHookArgs } from '/@/renderer/lib/react-query';
 import { getServerById, useSettingsStore } from '/@/renderer/store';
 import { hasFeature } from '/@/shared/api/utils';
@@ -150,7 +154,7 @@ export function computeSelectedFromResult(
 export async function fetchLocalLyrics(params: {
     serverId: string;
     signal?: AbortSignal;
-    song: QueueSong;
+    song: Song;
 }): Promise<FullLyricsMetadata | null | StructuredLyric[]> {
     const { serverId, signal, song } = params;
 
@@ -274,12 +278,35 @@ export const lyricsQueries = {
             ...args.options,
         });
     },
-    songLyrics: (args: QueryHookArgs<LyricsQuery>, song: QueueSong | undefined) => {
-        const lyricsKey = queryKeys.songs.lyrics(args.serverId, args.query);
+    songLyrics: (
+        args: QueryHookArgs<LyricsQuery>,
+        song: QueueSong | undefined,
+        offline = false,
+    ) => {
+        const lyricsKey = queryKeys.songs.lyrics(args.serverId, args.query, offline);
         return queryOptions({
-            gcTime: Infinity,
+            gcTime: offline ? 0 : Infinity,
+            networkMode: offline ? 'always' : 'online',
             queryFn: async ({ signal }): Promise<LyricsQueryResult> => {
                 if (!song) return emptyResult();
+                if (offline) {
+                    const downloads = await queryClient.fetchQuery({
+                        networkMode: 'always',
+                        queryFn: () => offlineSongs!.list(args.serverId),
+                        queryKey: offlineSongsKey(args.serverId),
+                        staleTime: Infinity,
+                    });
+                    const local = downloads.find((entry) => entry.id === song.id)?.offlineLyrics;
+                    if (!local) return emptyResult();
+                    const selectedStructuredIndex = Array.isArray(local)
+                        ? getDefaultStructuredIndex(local)
+                        : 0;
+                    const result = { ...emptyResult(), local, selectedStructuredIndex };
+                    return {
+                        ...result,
+                        ...computeSelectedFromResult(result, true, selectedStructuredIndex),
+                    };
+                }
 
                 const prev = queryClient.getQueryData<LyricsQueryResult>(lyricsKey);
                 const overrideSelection = prev?.overrideSelection ?? null;

@@ -331,6 +331,7 @@ export const queryKeys: Record<
 
             return [serverId, 'playlists', 'list'] as const;
         },
+        offline: (serverId: string, id?: string) => [serverId, 'playlists', 'offline', id] as const,
         root: (serverId: string) => [serverId, 'playlists'] as const,
         songList: (serverId: string, id?: string) => {
             if (id) {
@@ -418,7 +419,8 @@ export const queryKeys: Record<
 
             return [serverId, 'songs', 'list'] as const;
         },
-        lyrics: (serverId: string, query?: LyricsQuery) => {
+        lyrics: (serverId: string, query?: LyricsQuery, offline = false) => {
+            if (offline) return [serverId, 'offline-songs', 'lyrics', query] as const;
             if (query) return [serverId, 'song', 'lyrics', 'select', query] as const;
             return [serverId, 'song', 'lyrics'] as const;
         },
@@ -438,6 +440,7 @@ export const queryKeys: Record<
             if (query) return [serverId, 'song', 'similar', query] as const;
             return [serverId, 'song', 'similar'] as const;
         },
+        stream: (serverId?: string, songId?: string) => [serverId, 'stream-url', songId] as const,
     },
     tags: {
         list: (serverId: string, type: string) => [serverId, 'tags', type] as const,

@@ -39,6 +39,7 @@ import {
     UnsynchronizedLyricsProps,
 } from '/@/renderer/features/lyrics/unsynchronized-lyrics';
 import { openLyricsSettingsModal } from '/@/renderer/features/lyrics/utils/open-lyrics-settings-modal';
+import { useOffline } from '/@/renderer/features/offline-songs/offline-context';
 import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/use-player-events';
 import { useIsRadioActive } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { ComponentErrorBoundary } from '/@/renderer/features/shared/components/component-error-boundary';
@@ -110,10 +111,11 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
         };
     }, [currentSong?.id]);
 
+    const offline = !!useOffline();
     const lyricsKey = useMemo(() => {
         if (!currentSong?._serverId || !currentSong?.id) return null;
-        return queryKeys.songs.lyrics(currentSong._serverId, { songId: currentSong.id });
-    }, [currentSong]);
+        return queryKeys.songs.lyrics(currentSong._serverId, { songId: currentSong.id }, offline);
+    }, [currentSong, offline]);
 
     const shouldFetchLyrics = !isLyricsDisabled && !!currentSong?._serverId && !!currentSong?.id;
     const isWaitingToFetchLyrics = shouldFetchLyrics && pendingSongId !== currentSong?.id;
@@ -129,6 +131,7 @@ export const Lyrics = ({ fadeOutNoLyricsMessage = true, settingsKey = 'default' 
                 serverId: currentSong?._serverId || '',
             },
             currentSong,
+            offline,
         ),
     );
 

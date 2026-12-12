@@ -412,6 +412,7 @@ export type Song = {
     date: null | PartialIsoDateString;
     discNumber: number;
     discSubtitle: null | string;
+    downloadedAt?: number;
     duration: number;
     explicitStatus: ExplicitStatus | null;
     folderId: null | string;
@@ -432,6 +433,7 @@ export type Song = {
     mbzTrackId: null | string;
     missing: boolean | null;
     name: string;
+    offlineLyrics?: FullLyricsMetadata | null | StructuredLyric[];
     originalDate: null | PartialIsoDateString;
     originalYear: null | number;
     participants: null | Record<string, RelatedArtist[]>;

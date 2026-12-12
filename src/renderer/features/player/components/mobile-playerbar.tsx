@@ -11,6 +11,7 @@ import { ContextMenuController } from '/@/renderer/features/context-menu/context
 import { MainPlayButton, PlayerButton } from '/@/renderer/features/player/components/player-button';
 import { RadioMetadataDisplay } from '/@/renderer/features/player/components/radio-metadata-display';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
+import { usePlayerCover } from '/@/renderer/features/player/hooks/use-player-cover';
 import {
     useIsRadioActive,
     useRadioPlayer,
@@ -39,6 +40,7 @@ export const MobilePlayerbar = () => {
     const setFullScreenPlayerStore = useSetFullScreenPlayerStore();
     const { setStore } = useFullScreenPlayerStoreActions();
     const currentSong = usePlayerSong();
+    const cover = usePlayerCover(currentSong);
     const { currentStationArt } = useRadioPlayer();
     const status = usePlayerStatus();
     const { mediaNext, mediaPrevious, mediaTogglePlayPause } = usePlayer();
@@ -110,9 +112,19 @@ export const MobilePlayerbar = () => {
                                             id={
                                                 isRadioActive
                                                     ? currentStationArt?.imageId
-                                                    : currentSong.imageId
+                                                    : cover.id
                                             }
                                             itemType={LibraryItem.SONG}
+                                            serverId={
+                                                isRadioActive
+                                                    ? currentStationArt?.serverId
+                                                    : cover.serverId
+                                            }
+                                            src={
+                                                isRadioActive
+                                                    ? currentStationArt?.imageUrl
+                                                    : cover.imageUrl
+                                            }
                                             thumbHash={isRadioActive ? null : currentSong.thumbHash}
                                             type="table"
                                         />

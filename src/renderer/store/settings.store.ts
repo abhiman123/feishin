@@ -3127,8 +3127,18 @@ export const useSidebarPlaylistSorting = () =>
 export const useSidebarPlaylistListFilterRegex = () =>
     useSettingsStore((state) => state.general.sidebarPlaylistListFilterRegex, shallow);
 
+const downloadsItem = {
+    disabled: false,
+    id: 'Downloads',
+    label: 'Downloads',
+    route: AppRoute.DOWNLOADS,
+};
+
 export const useSidebarItems = () =>
-    useSettingsStore((state) => state.general.sidebarItems, shallow);
+    useSettingsStore((state) => {
+        const items = state.general.sidebarItems;
+        return isElectron() && window.api?.offlineSongs ? [...items, downloadsItem] : items;
+    }, shallow);
 
 export const usePlayerItems = () => useSettingsStore((state) => state.general.playerItems, shallow);
 

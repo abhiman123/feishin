@@ -13,6 +13,7 @@ import { lyricsQueries } from '/@/renderer/features/lyrics/api/lyrics-api';
 import { Lyrics } from '/@/renderer/features/lyrics/lyrics';
 import { PlayQueue } from '/@/renderer/features/now-playing/components/play-queue';
 import { PlayQueueListControls } from '/@/renderer/features/now-playing/components/play-queue-list-controls';
+import { useOffline } from '/@/renderer/features/offline-songs/offline-context';
 import { AppRoute } from '/@/renderer/router/routes';
 import {
     useCombinedLyricsAndVisualizer,
@@ -420,6 +421,7 @@ const CombinedLyricsAndVisualizerPanel = () => {
     const { webAudio } = usePlaybackSettings();
     const showVisualizer = showVisualizerInSidebar && webAudio;
 
+    const offline = !!useOffline();
     const { data: lyricsData } = useQuery(
         lyricsQueries.songLyrics(
             {
@@ -430,6 +432,7 @@ const CombinedLyricsAndVisualizerPanel = () => {
                 serverId: currentSong?._serverId || '',
             },
             currentSong,
+            offline,
         ),
     );
 

@@ -27,6 +27,10 @@ import path, { join } from 'path';
 import semver from 'semver';
 
 import packageJson from '../../package.json';
+import {
+    OFFLINE_SONG_SCHEME,
+    registerOfflineSongs,
+} from './features/core/offline-songs/offline-songs';
 import { disableMediaKeys, enableMediaKeys } from './features/core/player/media-keys';
 import { shutdownServer } from './features/core/remote';
 import { store } from './features/core/settings';
@@ -343,6 +347,16 @@ function createGithubUpdaterInstance(
 
 protocol.registerSchemesAsPrivileged([
     { privileges: { bypassCSP: true, corsEnabled: true }, scheme: 'feishin' },
+    {
+        privileges: {
+            corsEnabled: true,
+            secure: true,
+            standard: true,
+            stream: true,
+            supportFetchAPI: true,
+        },
+        scheme: OFFLINE_SONG_SCHEME,
+    },
 ]);
 
 process.on('uncaughtException', (error: any) => {
@@ -1137,6 +1151,8 @@ if (!singleInstance) {
                 version: packageJson.version,
             });
 
+            registerOfflineSongs();
+
             protocol.handle('feishin', async () => {
                 const filePath = store.get('local_font_path');
                 if (typeof filePath !== 'string') {
@@ -1203,7 +1219,7 @@ if (!singleInstance) {
                     responseHeaders: {
                         ...details.responseHeaders,
                         'Content-Security-Policy': [
-                            "script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' https://umami.jeffvli.org; style-src 'self' 'unsafe-inline'; media-src 'self' http: https: data: blob:; img-src 'self' http: https: data: blob:; connect-src 'self' http: https: ws: wss:; default-src 'self';",
+                            `script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' https://umami.jeffvli.org; style-src 'self' 'unsafe-inline'; media-src 'self' http: https: data: blob: ${OFFLINE_SONG_SCHEME}:; img-src 'self' http: https: data: blob: ${OFFLINE_SONG_SCHEME}:; connect-src 'self' http: https: ws: wss: ${OFFLINE_SONG_SCHEME}:; default-src 'self';`,
                         ],
                     },
                 });

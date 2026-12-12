@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 
 import styles from './mobile-sidebar.module.css';
 
+import { offlineRoutes, useOffline } from '/@/renderer/features/offline-songs/offline-context';
+import { OfflineSidebar } from '/@/renderer/features/offline-songs/offline-sidebar';
 import { ActionBar } from '/@/renderer/features/sidebar/components/action-bar';
 import { SidebarIcon } from '/@/renderer/features/sidebar/components/sidebar-icon';
 import { SidebarItem } from '/@/renderer/features/sidebar/components/sidebar-item';
@@ -35,6 +37,7 @@ const MobileSidebarPlaylistSection = () => {
 
 export const MobileSidebar = () => {
     const { t } = useTranslation();
+    const offline = useOffline();
     const sidebarPlaylistList = useSidebarPlaylistList();
 
     const translatedSidebarItemMap = useMemo(
@@ -42,6 +45,7 @@ export const MobileSidebar = () => {
             Albums: t('page.sidebar.albums'),
             Artists: t('page.sidebar.albumArtists'),
             'Artists-all': t('page.sidebar.artists'),
+            Downloads: t('page.offlineSongs.title'),
             Favorites: t('page.sidebar.favorites'),
             Genres: t('page.sidebar.genres'),
             Home: t('page.sidebar.home'),
@@ -63,13 +67,14 @@ export const MobileSidebar = () => {
             .filter((item) => !item.disabled)
             .map((item) => ({
                 ...item,
+                disabled: !!offline && !offlineRoutes.includes(item.route),
                 label:
                     translatedSidebarItemMap[item.id as keyof typeof translatedSidebarItemMap] ??
                     item.label,
             }));
 
         return items;
-    }, [sidebarItems, translatedSidebarItemMap]);
+    }, [offline, sidebarItems, translatedSidebarItemMap]);
 
     return (
         <div className={styles.container} id="mobile-sidebar">
@@ -96,7 +101,11 @@ export const MobileSidebar = () => {
                         <Accordion.Panel>
                             {sidebarItemsWithRoute.map((item) => {
                                 return (
-                                    <SidebarItem key={`sidebar-${item.route}`} to={item.route}>
+                                    <SidebarItem
+                                        disabled={item.disabled}
+                                        key={`sidebar-${item.route}`}
+                                        to={item.route}
+                                    >
                                         <Group gap="sm">
                                             <SidebarIcon route={item.route} />
                                             {item.label}
@@ -106,7 +115,8 @@ export const MobileSidebar = () => {
                             })}
                         </Accordion.Panel>
                     </Accordion.Item>
-                    {sidebarPlaylistList && <MobileSidebarPlaylistSection />}
+                    {sidebarPlaylistList &&
+                        (offline ? <OfflineSidebar /> : <MobileSidebarPlaylistSection />)}
                 </Accordion>
             </ScrollArea>
         </div>

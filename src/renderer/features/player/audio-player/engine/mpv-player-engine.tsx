@@ -7,7 +7,7 @@ import { playerHandoff } from './player-handoff';
 
 import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { usePlayerEvents } from '/@/renderer/features/player/audio-player/hooks/use-player-events';
-import { getSongUrl } from '/@/renderer/features/player/audio-player/hooks/use-stream-url';
+import { getMpvSongUrl } from '/@/renderer/features/player/audio-player/hooks/use-stream-url';
 import { AudioPlayer, PlayerOnProgressProps } from '/@/renderer/features/player/audio-player/types';
 import { useRadioStore } from '/@/renderer/features/radio/hooks/use-radio-player';
 import { getMpvProperties } from '/@/renderer/features/settings/components/playback/mpv-properties';
@@ -155,13 +155,13 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
                 let nextSongUrl: string | undefined;
                 try {
                     currentSongUrl = playerData.currentSong
-                        ? await getSongUrl(playerData.currentSong, transcode, true)
+                        ? await getMpvSongUrl(playerData.currentSong, transcode)
                         : undefined;
                     nextSongUrl = playerData.nextSong
-                        ? await getSongUrl(playerData.nextSong, transcode, true)
+                        ? await getMpvSongUrl(playerData.nextSong, transcode)
                         : undefined;
                 } catch (err) {
-                    logger.error('mpv re-init: getSongUrl failed, queue left unpopulated', {
+                    logger.error('mpv re-init: getMpvSongUrl failed, queue left unpopulated', {
                         error: err,
                     });
                 }
@@ -197,7 +197,7 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
             }
         };
 
-        // Guard against an unhandled rejection (e.g. a failed getSongUrl / initialize
+        // Guard against an unhandled rejection (e.g. a failed getMpvSongUrl / initialize
         // call); the player simply stays uninitialized and a reload can retry.
         initializeMpv().catch(() => undefined);
 
@@ -369,7 +369,7 @@ export const MpvPlayerEngine = (props: MpvPlayerEngineProps) => {
                     return;
                 }
 
-                const nextSongUrl = song ? await getSongUrl(song, transcode, true) : undefined;
+                const nextSongUrl = song ? await getMpvSongUrl(song, transcode) : undefined;
                 mpvPlayer?.setQueueNext(nextSongUrl);
             },
             onPlayerPlay: () => {
@@ -438,7 +438,7 @@ async function handleMpvAutoNext(transcode: {
     }
     const playerData = usePlayerStore.getState().getPlayerData();
     const nextSongUrl = playerData.nextSong
-        ? await getSongUrl(playerData.nextSong, transcode, true)
+        ? await getMpvSongUrl(playerData.nextSong, transcode)
         : undefined;
     mpvPlayer?.autoNext(nextSongUrl);
 }
@@ -457,12 +457,12 @@ async function replaceMpvQueue(transcode: {
 
     const playerData = usePlayerStore.getState().getPlayerData();
     const currentSongUrl = playerData.currentSong
-        ? await getSongUrl(playerData.currentSong, transcode, true)
+        ? await getMpvSongUrl(playerData.currentSong, transcode)
         : undefined;
     const isDifferentNextSong =
         playerData.nextSong && playerData.nextSong.id !== playerData.currentSong?.id;
     const nextSongUrl = isDifferentNextSong
-        ? await getSongUrl(playerData.nextSong!, transcode, true)
+        ? await getMpvSongUrl(playerData.nextSong!, transcode)
         : undefined;
     mpvPlayer?.setQueue(currentSongUrl, nextSongUrl, false);
 }

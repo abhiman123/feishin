@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { HashRouter, Route, Routes } from 'react-router';
 
+import { offlineSongs } from '/@/renderer/features/offline-songs/offline-songs-api';
 import { ShuffleAllContextModal } from '/@/renderer/features/player/components/shuffle-all-modal';
 import { SettingsContextModal } from '/@/renderer/features/settings/components/settings-modal';
 import { RouterErrorBoundary } from '/@/renderer/features/shared/components/router-error-boundary';
@@ -11,6 +12,10 @@ import { AppRoute } from '/@/renderer/router/routes';
 import { TitlebarOutlet } from '/@/renderer/router/titlebar-outlet';
 import { BaseContextModal, ModalsProvider } from '/@/shared/components/modal/modal';
 import { Spinner } from '/@/shared/components/spinner/spinner';
+
+const OfflineSongsRoute = lazy(
+    () => import('/@/renderer/features/offline-songs/routes/offline-songs-route'),
+);
 
 const NowPlayingRoute = lazy(
     () => import('/@/renderer/features/now-playing/routes/now-playing-route'),
@@ -227,6 +232,12 @@ export const AppRouter = () => {
                             <Route element={<TitlebarOutlet />}>
                                 <Route element={<AppOutlet />}>
                                     <Route element={<ResponsiveLayout />}>
+                                        {offlineSongs && (
+                                            <Route
+                                                element={<OfflineSongsRoute />}
+                                                path={AppRoute.DOWNLOADS}
+                                            />
+                                        )}
                                         <Route element={<HomeRoute />} index />
                                         <Route element={<HomeRoute />} path={AppRoute.HOME} />
                                         <Route element={<SearchRoute />} path={AppRoute.SEARCH} />

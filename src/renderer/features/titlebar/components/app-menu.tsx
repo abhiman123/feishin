@@ -5,10 +5,12 @@ import { Link, useNavigate } from 'react-router';
 
 import styles from './app-menu.module.css';
 
+import { offlineSongs } from '/@/renderer/features/offline-songs/offline-songs-api';
 import { UpdateAvailableButton } from '/@/renderer/features/settings/components/update-available-button';
 import { openSettingsModal } from '/@/renderer/features/settings/utils/open-settings-modal';
 import { ServerSelector } from '/@/renderer/features/sidebar/components/server-selector';
 import { openReleaseNotesModal } from '/@/renderer/release-notes-modal';
+import { AppRoute } from '/@/renderer/router/routes';
 import {
     useAppStore,
     useAppStoreActions,
@@ -158,6 +160,18 @@ export const AppMenu = () => {
             label: t('page.appMenu.commandPalette'),
             onClick: openCommandPalette,
             type: 'item',
+        },
+        {
+            condition: !!offlineSongs && !!currentServer,
+            id: 'downloads',
+            item: {
+                icon: 'download',
+                id: 'offline-songs',
+                label: t('page.offlineSongs.title'),
+                onClick: () => navigate(AppRoute.DOWNLOADS),
+                type: 'item',
+            },
+            type: 'conditional-item',
         },
         {
             id: 'divider-1',

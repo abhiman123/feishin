@@ -1,24 +1,19 @@
 import clsx from 'clsx';
 import { AnimatePresence, HTMLMotionProps, motion, Variants } from 'motion/react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import styles from './mobile-fullscreen-player.module.css';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
+import { usePlayerCover } from '/@/renderer/features/player/hooks/use-player-cover';
 import {
     useIsRadioActive,
     useRadioPlayer,
 } from '/@/renderer/features/radio/hooks/use-radio-player';
-import {
-    useFullScreenPlayerStore,
-    useImageRes,
-    usePlayerData,
-    usePlayerSong,
-} from '/@/renderer/store';
+import { useFullScreenPlayerStore, useImageRes, usePlayerSong } from '/@/renderer/store';
 import { Center } from '/@/shared/components/center/center';
 import { Icon } from '/@/shared/components/icon/icon';
 import { PlaybackSelectors } from '/@/shared/constants/playback-selectors';
-import { useSetState } from '/@/shared/hooks/use-set-state';
 import { LibraryItem } from '/@/shared/types/domain-types';
 
 const imageVariants: Variants = {
@@ -95,17 +90,10 @@ export const MobileFullscreenPlayerAlbumArt = () => {
     const isRadioActive = useIsRadioActive();
     const { currentStationArt: currentRadioStationArt } = useRadioPlayer();
     const currentSong = usePlayerSong();
-    const { nextSong } = usePlayerData();
+    const cover = usePlayerCover(currentSong);
 
     const currentImageUrl = useItemImageUrl({
-        id: currentSong?.imageId || undefined,
-        itemType: LibraryItem.SONG,
-        size: mainImageDimensions.idealSize,
-        type: 'fullScreenPlayer',
-    });
-
-    const nextImageUrl = useItemImageUrl({
-        id: nextSong?.imageId || undefined,
+        ...cover,
         itemType: LibraryItem.SONG,
         size: mainImageDimensions.idealSize,
         type: 'fullScreenPlayer',
@@ -116,12 +104,6 @@ export const MobileFullscreenPlayerAlbumArt = () => {
         itemType: LibraryItem.RADIO_STATION,
         serverId: currentRadioStationArt?.serverId,
         type: 'fullScreenPlayer',
-    });
-
-    const [imageState, setImageState] = useSetState({
-        bottomImage: nextImageUrl,
-        current: 0,
-        topImage: currentImageUrl,
     });
 
     const updateImageSize = useCallback(() => {
@@ -137,32 +119,6 @@ export const MobileFullscreenPlayerAlbumArt = () => {
     useLayoutEffect(() => {
         updateImageSize();
     }, [updateImageSize]);
-
-    // Track previous song to detect changes
-    const previousSongRef = useRef<string | undefined>(currentSong?._uniqueId);
-    const imageStateRef = useRef(imageState);
-
-    // Keep ref in sync
-    useEffect(() => {
-        imageStateRef.current = imageState;
-    }, [imageState]);
-
-    // Update images when song or size changes
-    useEffect(() => {
-        if (currentSong?._uniqueId === previousSongRef.current) {
-            return;
-        }
-
-        const isTop = imageStateRef.current.current === 0;
-
-        setImageState({
-            bottomImage: isTop ? currentImageUrl : nextImageUrl,
-            current: isTop ? 1 : 0,
-            topImage: isTop ? nextImageUrl : currentImageUrl,
-        });
-
-        previousSongRef.current = currentSong?._uniqueId;
-    }, [currentSong?._uniqueId, currentImageUrl, nextSong?._uniqueId, nextImageUrl, setImageState]);
 
     return (
         <div className={styles.imageContainer} ref={mainImageRef}>
@@ -189,41 +145,20 @@ export const MobileFullscreenPlayerAlbumArt = () => {
                             variants={imageVariants}
                         />
                     ) : (
-                        <>
-                            {imageState.current === 0 && (
-                                <ImageWithPlaceholder
-                                    animate="open"
-                                    className={PlaybackSelectors.playerCoverArt}
-                                    custom={{ isOpen: imageState.current === 0 }}
-                                    draggable={false}
-                                    exit="closed"
-                                    initial="closed"
-                                    key={`top-${currentSong?._uniqueId || 'none'}`}
-                                    loading="eager"
-                                    placeholder="var(--theme-colors-foreground-muted)"
-                                    src={imageState.topImage || ''}
-                                    useImageAspectRatio={useImageAspectRatio}
-                                    variants={imageVariants}
-                                />
-                            )}
-
-                            {imageState.current === 1 && (
-                                <ImageWithPlaceholder
-                                    animate="open"
-                                    className={PlaybackSelectors.playerCoverArt}
-                                    custom={{ isOpen: imageState.current === 1 }}
-                                    draggable={false}
-                                    exit="closed"
-                                    initial="closed"
-                                    key={`bottom-${currentSong?._uniqueId || 'none'}`}
-                                    loading="eager"
-                                    placeholder="var(--theme-colors-foreground-muted)"
-                                    src={imageState.bottomImage || ''}
-                                    useImageAspectRatio={useImageAspectRatio}
-                                    variants={imageVariants}
-                                />
-                            )}
-                        </>
+                        <ImageWithPlaceholder
+                            animate="open"
+                            className={PlaybackSelectors.playerCoverArt}
+                            custom={{ isOpen: true }}
+                            draggable={false}
+                            exit="closed"
+                            initial="closed"
+                            key={`top-${currentSong?._uniqueId || 'none'}`}
+                            loading="eager"
+                            placeholder="var(--theme-colors-foreground-muted)"
+                            src={currentImageUrl || ''}
+                            useImageAspectRatio={useImageAspectRatio}
+                            variants={imageVariants}
+                        />
                     )}
                 </AnimatePresence>
             </div>

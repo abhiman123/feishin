@@ -7,6 +7,10 @@ import styles from './sidebar.module.css';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { useDownloadJobs } from '/@/renderer/features/offline-songs/downloads.store';
+import { offlineRoutes, useOffline } from '/@/renderer/features/offline-songs/offline-context';
+import { OfflineSidebar } from '/@/renderer/features/offline-songs/offline-sidebar';
+import { usePlayerCover } from '/@/renderer/features/player/hooks/use-player-cover';
 import {
     useIsRadioActive,
     useRadioPlayer,
@@ -24,6 +28,7 @@ import {
 import {
     useAppStore,
     useAppStoreActions,
+    useCurrentServerId,
     useFullScreenPlayerStore,
     useGeneralSettings,
     useImagePlaceholderPriority,
@@ -39,6 +44,7 @@ import {
 } from '/@/renderer/store/settings.store';
 import { Accordion } from '/@/shared/components/accordion/accordion';
 import { ActionIcon } from '/@/shared/components/action-icon/action-icon';
+import { Button } from '/@/shared/components/button/button';
 import { Center } from '/@/shared/components/center/center';
 import { Divider } from '/@/shared/components/divider/divider';
 import { Group } from '/@/shared/components/group/group';
@@ -63,9 +69,23 @@ const SidebarPlaylistSection = () => {
     );
 };
 
+const DownloadCount = () => {
+    const serverId = useCurrentServerId();
+    const jobs = useDownloadJobs().filter((job) => job.serverId === serverId);
+    if (!jobs.length) return null;
+    const total = jobs.reduce((sum, job) => sum + job.total, 0);
+    const saved = jobs.reduce((sum, job) => sum + job.saved, 0);
+    return (
+        <Text isMuted size="sm">
+            {total ? `${saved}/${total}` : '…'}
+        </Text>
+    );
+};
+
 export const Sidebar = () => {
     const { t } = useTranslation();
 
+    const offline = useOffline();
     const sidebarPlaylistList = useSidebarPlaylistList();
 
     const translatedSidebarItemMap = useMemo(
@@ -74,6 +94,7 @@ export const Sidebar = () => {
             Artists: t('page.sidebar.albumArtists'),
             'Artists-all': t('page.sidebar.artists'),
             Collections: t('page.sidebar.collections'),
+            Downloads: t('page.offlineSongs.title'),
             Favorites: t('page.sidebar.favorites'),
             Folders: t('page.sidebar.folders'),
             Genres: t('page.sidebar.genres'),
@@ -101,13 +122,14 @@ export const Sidebar = () => {
             .filter((item) => !item.disabled)
             .map((item) => ({
                 ...item,
+                disabled: !!offline && !offlineRoutes.includes(item.route),
                 label:
                     translatedSidebarItemMap[item.id as keyof typeof translatedSidebarItemMap] ??
                     item.label,
             }));
 
         return items;
-    }, [sidebarItems, translatedSidebarItemMap]);
+    }, [offline, sidebarItems, translatedSidebarItemMap]);
 
     /* Library accordion: only items with a route (exclude Collections section) */
     const libraryItemsWithRoute = useMemo(
@@ -128,6 +150,18 @@ export const Sidebar = () => {
             <Group grow id="global-search-container" style={{ flexShrink: 0 }}>
                 <ActionBar />
             </Group>
+            {offline && (
+                <Button
+                    leftSection={<Icon icon="refresh" />}
+                    loading={offline.checking}
+                    mx="md"
+                    onClick={offline.retry}
+                    style={{ flexShrink: 0 }}
+                    variant="subtle"
+                >
+                    {t('page.offlineSongs.offline')} · {t('common.retry')}
+                </Button>
+            )}
             <ScrollArea allowDragScroll className={styles.scrollArea}>
                 <Accordion
                     classNames={{
@@ -148,18 +182,24 @@ export const Sidebar = () => {
                         <Accordion.Panel>
                             {libraryItemsWithRoute.map((item) => {
                                 return (
-                                    <SidebarItem key={`sidebar-${item.route}`} to={item.route}>
+                                    <SidebarItem
+                                        disabled={item.disabled}
+                                        key={`sidebar-${item.route}`}
+                                        to={item.route}
+                                    >
                                         <Group gap="md">
                                             <SidebarIcon route={item.route} />
                                             {item.label}
+                                            {item.id === 'Downloads' && <DownloadCount />}
                                         </Group>
                                     </SidebarItem>
                                 );
                             })}
                         </Accordion.Panel>
                     </Accordion.Item>
-                    <SidebarCollectionList />
-                    {sidebarPlaylistList && <SidebarPlaylistSection />}
+                    {!offline && <SidebarCollectionList />}
+                    {sidebarPlaylistList &&
+                        (offline ? <OfflineSidebar /> : <SidebarPlaylistSection />)}
                 </Accordion>
             </ScrollArea>
             <AnimatePresence initial={false} mode="popLayout">
@@ -173,14 +213,14 @@ const SidebarImage = () => {
     const { t } = useTranslation();
     const { setSideBar } = useAppStoreActions();
     const currentSong = usePlayerSong();
+    const cover = usePlayerCover(currentSong);
     const isRadioActive = useIsRadioActive();
     const { currentStationArt } = useRadioPlayer();
     const { blurExplicitImages } = useGeneralSettings();
 
     const imageUrl = useItemImageUrl({
-        id: currentSong?.imageId || undefined,
+        ...cover,
         itemType: LibraryItem.SONG,
-        serverId: currentSong?._serverId,
         type: 'sidebar',
     });
     const imagePlaceholderPriority = useImagePlaceholderPriority();

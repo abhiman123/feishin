@@ -99,6 +99,7 @@ export const toServerType = (value?: string): null | ServerType => {
 export enum AuthState {
     INVALID = 'invalid',
     LOADING = 'loading',
+    OFFLINE = 'offline',
     VALID = 'valid',
 }
 

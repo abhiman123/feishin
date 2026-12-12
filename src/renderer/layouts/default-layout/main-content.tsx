@@ -1,7 +1,6 @@
 import clsx from 'clsx';
 import { motion } from 'motion/react';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Outlet } from 'react-router';
 import { shallow } from 'zustand/shallow';
 
 import styles from './main-content.module.css';
@@ -9,6 +8,7 @@ import styles from './main-content.module.css';
 import { ExpandedListContainer } from '/@/renderer/components/item-list/expanded-list-container';
 import { ExpandedListItem } from '/@/renderer/components/item-list/expanded-list-item';
 import { useSidebarPanels } from '/@/renderer/features/now-playing/components/sidebar-play-queue';
+import { LibraryOutlet } from '/@/renderer/features/offline-songs/library-outlet';
 import { FullScreenOverlay } from '/@/renderer/layouts/default-layout/full-screen-overlay';
 import { FullScreenVisualizerOverlay } from '/@/renderer/layouts/default-layout/full-screen-visualizer-overlay';
 import { LeftSidebar } from '/@/renderer/layouts/default-layout/left-sidebar';
@@ -239,7 +239,7 @@ function MainContentBody() {
         <div className={styles.mainContentBody}>
             <div className={styles.mainContentBodyScroll}>
                 <Suspense fallback={<Spinner container />}>
-                    <Outlet />
+                    <LibraryOutlet />
                 </Suspense>
             </div>
             <GlobalExpandedPanel />

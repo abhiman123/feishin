@@ -1,3 +1,5 @@
+import type { ContextMenuCommand } from '/@/renderer/features/context-menu/context-menu-controller';
+
 import { FullLyricsMetadata, LibraryItem, Song } from '/@/shared/types/domain-types';
 
 export type AutoDJQueueAddedEventPayload = {
@@ -6,6 +8,7 @@ export type AutoDJQueueAddedEventPayload = {
 
 export type EventMap = {
     AUTODJ_QUEUE_ADDED: AutoDJQueueAddedEventPayload;
+    CONTEXT_MENU_OPEN: { clientX: number; clientY: number; cmd: ContextMenuCommand };
     ITEM_LIST_REFRESH: ItemListRefreshEventPayload;
     ITEM_LIST_UPDATE_ITEM: ItemListUpdateItemEventPayload;
     MEDIA_NEXT: MediaNextEventPayload;

@@ -5,8 +5,12 @@ import isEqual from 'lodash/isEqual';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import i18n from '/@/i18n/i18n';
 import { api } from '/@/renderer/api';
 import { controller } from '/@/renderer/api/controller';
+import { queryKeys } from '/@/renderer/api/query-keys';
+import { offlineSongs } from '/@/renderer/features/offline-songs/offline-songs-api';
+import { queryClient } from '/@/renderer/lib/react-query';
 import { AppRoute } from '/@/renderer/router/routes';
 import { getServerById, useAuthStoreActions, useCurrentServerId } from '/@/renderer/store';
 import { logger } from '/@/renderer/utils/logger';
@@ -18,8 +22,13 @@ const localSettings = isElectron() ? window.api.localSettings : null;
 const MIN_AUTH_DELAY_MS = 1000;
 const MAX_NETWORK_RETRIES = 1;
 const NETWORK_RETRY_DELAY_MS = 500;
+const SERVER_CHECK_TIMEOUT_MS = 8000;
 
 const isNetworkError = (error: any): boolean => {
+    if (!error) return false;
+    if (error.response?.status === 401 || error.response?.status === 403) return false;
+    if (error.response?.status >= 500 || error.message === i18n.t('error.networkError'))
+        return true;
     const message =
         error.message && typeof error.message === 'string' ? (error.message as string) : null;
     const messageLower = message?.toLowerCase();
@@ -77,6 +86,9 @@ export const useServerAuthenticated = () => {
                     const userInfo = await api.controller.getUserInfo({
                         apiClientProps: {
                             serverId: serverWithAuth.id,
+                            signal: offlineSongs
+                                ? AbortSignal.timeout(SERVER_CHECK_TIMEOUT_MS)
+                                : undefined,
                         },
                         query: {
                             id: userId,
@@ -291,6 +303,11 @@ export const useServerAuthenticated = () => {
                         serverType: serverWithAuth.type,
                     });
 
+                    if (offlineSongs) {
+                        setReady(AuthState.OFFLINE);
+                        return;
+                    }
+
                     // Don't clear credentials on network failure - preserve them for when network returns
                     setReady(AuthState.INVALID);
                     navigateRef.current(AppRoute.NO_NETWORK, { replace: true });
@@ -353,6 +370,10 @@ export const useServerAuthenticated = () => {
                 return;
             }
 
+            if (offlineSongs && !navigator.onLine) {
+                setReady(AuthState.OFFLINE);
+                return;
+            }
             setReady(AuthState.LOADING);
             debouncedAuth(serverWithAuth);
         }
@@ -361,5 +382,84 @@ export const useServerAuthenticated = () => {
         };
     }, [debouncedAuth, serverId]);
 
-    return ready;
+    const [checking, setChecking] = useState(false);
+    const checkRef = useRef<() => void>(() => {});
+    useEffect(() => {
+        if (
+            !offlineSongs ||
+            !serverId ||
+            (ready !== AuthState.VALID && ready !== AuthState.OFFLINE)
+        )
+            return;
+        const server = getServerById(serverId);
+        if (!server) return;
+        const abort = new AbortController();
+        let pending = false;
+        const goOffline = () => {
+            if (ready === AuthState.VALID) logger.info('Music server offline', { serverId });
+            setReady(AuthState.OFFLINE);
+        };
+        const check = async (manual = false) => {
+            if (pending || abort.signal.aborted) return;
+            if (!manual && !navigator.onLine) return goOffline();
+            pending = true;
+            setChecking(true);
+            try {
+                const user = await api.controller.getUserInfo({
+                    apiClientProps: {
+                        serverId,
+                        signal: AbortSignal.any([
+                            abort.signal,
+                            AbortSignal.timeout(SERVER_CHECK_TIMEOUT_MS),
+                        ]),
+                    },
+                    query: { id: server.userId || server.username, username: server.username },
+                });
+                if (user && !abort.signal.aborted && ready === AuthState.OFFLINE) {
+                    logger.info('Music server reconnected', { serverId });
+                    setReady(AuthState.VALID);
+                    void queryClient.invalidateQueries({
+                        queryKey: queryKeys.server.root(serverId),
+                    });
+                }
+            } catch (error) {
+                if (abort.signal.aborted) return;
+                if (isNetworkError(error)) {
+                    goOffline();
+                    if (manual) toast.warn({ message: i18n.t('error.noNetworkDescription') });
+                } else if (ready === AuthState.OFFLINE) {
+                    debouncedAuth(server);
+                }
+            } finally {
+                pending = false;
+                if (!abort.signal.aborted) setChecking(false);
+            }
+        };
+        const reconnect = () => void check();
+        checkRef.current = () => void check(true);
+        setChecking(false);
+        const interval = window.setInterval(check, ready === AuthState.OFFLINE ? 15000 : 60000);
+        const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+            if (
+                ready === AuthState.VALID &&
+                event.type === 'updated' &&
+                event.query.queryKey[0] === serverId &&
+                (event.action.type === 'error' || event.action.type === 'failed') &&
+                isNetworkError(event.action.error)
+            ) {
+                void check();
+            }
+        });
+        window.addEventListener('offline', goOffline);
+        window.addEventListener('online', reconnect);
+        return () => {
+            abort.abort();
+            unsubscribe();
+            window.clearInterval(interval);
+            window.removeEventListener('offline', goOffline);
+            window.removeEventListener('online', reconnect);
+        };
+    }, [debouncedAuth, ready, serverId]);
+
+    return { checking, ready, retry: () => checkRef.current() };
 };

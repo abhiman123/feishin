@@ -24,6 +24,8 @@ import { MobileFullscreenPlayerControls } from '/@/renderer/features/player/comp
 import { MobileFullscreenPlayerHeader } from '/@/renderer/features/player/components/mobile-fullscreen-player-header';
 import { MobileFullscreenPlayerMetadata } from '/@/renderer/features/player/components/mobile-fullscreen-player-metadata';
 import { MobileFullscreenPlayerProgress } from '/@/renderer/features/player/components/mobile-fullscreen-player-progress';
+import { PlayerBackgroundImage } from '/@/renderer/features/player/components/player-background-image';
+import { usePlayerCover } from '/@/renderer/features/player/hooks/use-player-cover';
 import {
     useIsRadioActive,
     useRadioPlayer,
@@ -48,154 +50,6 @@ import { LibraryItem, ServerType } from '/@/shared/types/domain-types';
 import { ItemListKey } from '/@/shared/types/types';
 
 const mainBackground = 'var(--theme-colors-background)';
-
-const backgroundImageVariants: Variants = {
-    closed: {
-        opacity: 0,
-        transition: {
-            duration: 0.8,
-            ease: 'linear',
-        },
-    },
-    initial: {
-        opacity: 0,
-    },
-    open: (custom) => {
-        const { isOpen } = custom;
-        return {
-            opacity: isOpen ? 1 : 0,
-            transition: {
-                duration: 0.4,
-                ease: 'linear',
-            },
-        };
-    },
-};
-
-interface BackgroundImageProps {
-    dynamicBackground: boolean | undefined;
-    dynamicIsImage: boolean | undefined;
-}
-
-const BackgroundImage = memo(({ dynamicBackground, dynamicIsImage }: BackgroundImageProps) => {
-    const currentSong = usePlayerSong();
-    const { nextSong } = usePlayerData();
-
-    const currentImageUrl = useItemImageUrl({
-        id: currentSong?.imageId || undefined,
-        itemType: LibraryItem.SONG,
-        type: 'itemCard',
-    });
-
-    const nextImageUrl = useItemImageUrl({
-        id: nextSong?.imageId || undefined,
-        itemType: LibraryItem.SONG,
-        type: 'itemCard',
-    });
-
-    const [imageState, setImageState] = useState({
-        bottomImage: nextImageUrl,
-        current: 0,
-        topImage: currentImageUrl,
-    });
-
-    const previousSongRef = useRef<string | undefined>(currentSong?._uniqueId);
-    const imageStateRef = useRef(imageState);
-
-    useEffect(() => {
-        imageStateRef.current = imageState;
-    }, [imageState]);
-
-    // Update images when song changes
-    useEffect(() => {
-        if (currentSong?._uniqueId === previousSongRef.current) {
-            return;
-        }
-
-        const isTop = imageStateRef.current.current === 0;
-
-        setImageState({
-            bottomImage: isTop ? currentImageUrl : nextImageUrl,
-            current: isTop ? 1 : 0,
-            topImage: isTop ? nextImageUrl : currentImageUrl,
-        });
-
-        previousSongRef.current = currentSong?._uniqueId;
-    }, [currentSong?._uniqueId, currentImageUrl, nextSong?._uniqueId, nextImageUrl]);
-
-    if (!dynamicBackground || !dynamicIsImage) {
-        return null;
-    }
-
-    const getBackgroundImageUrl = (
-        imageUrl: string | undefined,
-        songId: string | undefined,
-        albumId: string | undefined,
-    ) => {
-        if (!imageUrl || !songId || !albumId) {
-            return imageUrl;
-        }
-        return imageUrl.replace(songId, albumId);
-    };
-
-    // Determine which song IDs to use for keys and image URLs
-    const topSongId = imageState.current === 0 ? currentSong?._uniqueId : nextSong?._uniqueId;
-    const bottomSongId = imageState.current === 0 ? nextSong?._uniqueId : currentSong?._uniqueId;
-    const topSong = imageState.current === 0 ? currentSong : nextSong;
-    const bottomSong = imageState.current === 0 ? nextSong : currentSong;
-
-    return (
-        <AnimatePresence initial={false} mode="sync">
-            {imageState.current === 0 && imageState.topImage && (
-                <motion.div
-                    animate="open"
-                    className={styles.backgroundImage}
-                    custom={{ isOpen: imageState.current === 0 }}
-                    exit="closed"
-                    initial="open"
-                    key={`top-${topSongId || 'none'}`}
-                    style={
-                        {
-                            backgroundImage: imageState.topImage
-                                ? `url("${getBackgroundImageUrl(
-                                      imageState.topImage,
-                                      topSong?.id,
-                                      topSong?.albumId,
-                                  )}"), url("${imageState.topImage}")`
-                                : undefined,
-                        } as CSSProperties
-                    }
-                    variants={backgroundImageVariants}
-                />
-            )}
-
-            {imageState.current === 1 && imageState.bottomImage && (
-                <motion.div
-                    animate="open"
-                    className={styles.backgroundImage}
-                    custom={{ isOpen: imageState.current === 1 }}
-                    exit="closed"
-                    initial="open"
-                    key={`bottom-${bottomSongId || 'none'}`}
-                    style={
-                        {
-                            backgroundImage: imageState.bottomImage
-                                ? `url("${getBackgroundImageUrl(
-                                      imageState.bottomImage,
-                                      bottomSong?.id,
-                                      bottomSong?.albumId,
-                                  )}"), url("${imageState.bottomImage}")`
-                                : undefined,
-                        } as CSSProperties
-                    }
-                    variants={backgroundImageVariants}
-                />
-            )}
-        </AnimatePresence>
-    );
-});
-
-BackgroundImage.displayName = 'BackgroundImage';
 
 const overlayVariants: Variants = {
     closed: {
@@ -341,15 +195,15 @@ const MobilePlayerContainer = memo(
         const isRadioActive = useIsRadioActive();
         const { currentStationArt: currentRadioStationArt } = useRadioPlayer();
 
-        const imageId = isRadioActive ? currentRadioStationArt?.imageId : currentSong?.imageId;
-        const currentImageUrl = isRadioActive
-            ? currentRadioStationArt?.imageUrl
-            : currentSong?.imageUrl;
+        const cover = usePlayerCover(currentSong);
+        const imageId = isRadioActive ? currentRadioStationArt?.imageId : cover.id;
+        const currentImageUrl = isRadioActive ? currentRadioStationArt?.imageUrl : cover.imageUrl;
 
         const imageUrl = useItemImageUrl({
             id: imageId || undefined,
             imageUrl: currentImageUrl,
             itemType: LibraryItem.SONG,
+            serverId: isRadioActive ? currentRadioStationArt?.serverId : cover.serverId,
             type: 'itemCard',
         });
         const { background } = useFastAverageColor({
@@ -386,10 +240,14 @@ const MobilePlayerContainer = memo(
                 {dynamicBackground && (
                     <div className={styles.backgroundColor} style={{ backgroundColor }} />
                 )}
-                <BackgroundImage
-                    dynamicBackground={dynamicBackground}
-                    dynamicIsImage={dynamicIsImage}
-                />
+                {dynamicBackground && dynamicIsImage && (
+                    <PlayerBackgroundImage
+                        className={styles.backgroundImage}
+                        imageUrl={imageUrl}
+                        mobile={true}
+                        song={currentSong}
+                    />
+                )}
                 <BackgroundOverlay dynamicBackground={dynamicBackground} opacity={opacity} />
                 <BackgroundImageOverlay
                     dynamicBackground={dynamicBackground}

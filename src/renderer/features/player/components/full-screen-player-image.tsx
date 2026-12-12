@@ -1,12 +1,13 @@
 import clsx from 'clsx';
 import { AnimatePresence, HTMLMotionProps, motion, Variants } from 'motion/react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import styles from './full-screen-player-image.module.css';
 
 import { useItemImageUrl } from '/@/renderer/components/item-image/item-image';
 import { SharedFullscreenPlayerMetadata } from '/@/renderer/features/player/components/shared-full-screen-player-metadata';
+import { usePlayerCover } from '/@/renderer/features/player/hooks/use-player-cover';
 import {
     useIsRadioActive,
     useRadioPlayer,
@@ -16,7 +17,6 @@ import {
     useFullScreenPlayerStore,
     useGeneralSettings,
     useNativeAspectRatio,
-    usePlayerData,
     usePlayerSong,
 } from '/@/renderer/store';
 import { formatPartialIsoDateUTC } from '/@/renderer/utils';
@@ -24,7 +24,6 @@ import { Badge } from '/@/shared/components/badge/badge';
 import { Center } from '/@/shared/components/center/center';
 import { Flex } from '/@/shared/components/flex/flex';
 import { Icon } from '/@/shared/components/icon/icon';
-import { useSetState } from '/@/shared/hooks/use-set-state';
 import { ExplicitStatus, LibraryItem } from '/@/shared/types/domain-types';
 
 const imageVariants: Variants = {
@@ -103,21 +102,13 @@ export const FullScreenPlayerImage = () => {
     const { currentStationArt: currentRadioStationArt } = useRadioPlayer();
 
     const currentSong = usePlayerSong();
-    const { nextSong } = usePlayerData();
+    const cover = usePlayerCover(currentSong);
     const { blurExplicitImages, playerItems } = useGeneralSettings();
     const { coverArtSize, titleDisplayType, titleLineCount } = useFullScreenPlayerStore();
 
     const currentImageUrl = useItemImageUrl({
-        id: currentSong?.imageId || undefined,
+        ...cover,
         itemType: LibraryItem.SONG,
-        serverId: currentSong?._serverId,
-        type: 'fullScreenPlayer',
-    });
-
-    const nextImageUrl = useItemImageUrl({
-        id: nextSong?.imageId || undefined,
-        itemType: LibraryItem.SONG,
-        serverId: nextSong?._serverId,
         type: 'fullScreenPlayer',
     });
 
@@ -128,23 +119,11 @@ export const FullScreenPlayerImage = () => {
         type: 'fullScreenPlayer',
     });
 
-    const [imageState, setImageState] = useSetState({
-        bottomExplicit: nextSong?.explicitStatus === ExplicitStatus.EXPLICIT,
-        bottomImage: nextImageUrl,
-        current: 0,
-        topExplicit: currentSong?.explicitStatus === ExplicitStatus.EXPLICIT,
-        topImage: currentImageUrl,
-    });
-
     const isItemEnabled = (item: PlayerItem) =>
         !playerItems.find((entry) => entry.id === item)?.disabled;
     const showTitle = isItemEnabled(PlayerItem.TITLE);
     const showArtist = isItemEnabled(PlayerItem.ARTIST);
     const showAlbum = isItemEnabled(PlayerItem.ALBUM);
-
-    // Track previous song to detect changes
-    const previousSongRef = useRef<string | undefined>(currentSong?._uniqueId);
-    const imageStateRef = useRef(imageState);
 
     const builtDataItems = {
         bit_depth: currentSong?.bitDepth && <Badge>{currentSong?.bitDepth} bit</Badge>,
@@ -213,46 +192,6 @@ export const FullScreenPlayerImage = () => {
         updateImageContainerWidth();
     }, [titleDisplayType, titleLineCount, coverArtSize]);
 
-    // Keep ref in sync
-    useEffect(() => {
-        imageStateRef.current = imageState;
-    }, [imageState]);
-
-    // Update images when song or size changes (skip when playing radio - no album art)
-    useEffect(() => {
-        if (isRadioActive) {
-            return;
-        }
-        if (currentSong?._uniqueId === previousSongRef.current) {
-            return;
-        }
-
-        const isTop = imageStateRef.current.current === 0;
-
-        setImageState({
-            bottomExplicit:
-                (isTop ? currentSong?.explicitStatus : nextSong?.explicitStatus) ===
-                ExplicitStatus.EXPLICIT,
-            bottomImage: isTop ? currentImageUrl : nextImageUrl,
-            current: isTop ? 1 : 0,
-            topExplicit:
-                (isTop ? nextSong?.explicitStatus : currentSong?.explicitStatus) ===
-                ExplicitStatus.EXPLICIT,
-            topImage: isTop ? nextImageUrl : currentImageUrl,
-        });
-
-        previousSongRef.current = currentSong?._uniqueId;
-    }, [
-        isRadioActive,
-        currentSong?._uniqueId,
-        currentImageUrl,
-        nextSong?._uniqueId,
-        nextImageUrl,
-        setImageState,
-        currentSong?.explicitStatus,
-        nextSong?.explicitStatus,
-    ]);
-
     return (
         <Flex
             align="center"
@@ -272,34 +211,21 @@ export const FullScreenPlayerImage = () => {
                 }}
             >
                 <AnimatePresence initial={false} mode="sync">
-                    {!isRadioActive && imageState.current === 0 && (
+                    {!isRadioActive && (
                         <ImageWithPlaceholder
                             animate="open"
                             className="full-screen-player-image"
-                            custom={{ isOpen: imageState.current === 0 }}
+                            custom={{ isOpen: true }}
                             draggable={false}
                             exit="closed"
-                            explicit={blurExplicitImages && imageState.topExplicit}
+                            explicit={
+                                blurExplicitImages &&
+                                currentSong?.explicitStatus === ExplicitStatus.EXPLICIT
+                            }
                             initial="closed"
                             key={`top-${currentSong?._uniqueId || 'none'}`}
                             placeholder="var(--theme-colors-foreground-muted)"
-                            src={imageState.topImage || ''}
-                            variants={imageVariants}
-                        />
-                    )}
-
-                    {!isRadioActive && imageState.current === 1 && (
-                        <ImageWithPlaceholder
-                            animate="open"
-                            className="full-screen-player-image"
-                            custom={{ isOpen: imageState.current === 1 }}
-                            draggable={false}
-                            exit="closed"
-                            explicit={blurExplicitImages && imageState.bottomExplicit}
-                            initial="closed"
-                            key={`bottom-${currentSong?._uniqueId || 'none'}`}
-                            placeholder="var(--theme-colors-foreground-muted)"
-                            src={imageState.bottomImage || ''}
+                            src={currentImageUrl || ''}
                             variants={imageVariants}
                         />
                     )}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 
 import { useAppTracker } from '/@/renderer/features/analytics/hooks/use-app-tracker';
+import { ContextMenuRoot } from '/@/renderer/features/context-menu/context-menu-controller';
 import { CommandPalette } from '/@/renderer/features/search/components/command-palette';
 import { useGarbageCollection } from '/@/renderer/hooks/use-garbage-collection';
 import { HotkeyItem, useHotkeys } from '/@/renderer/hooks/use-hotkeys';
@@ -37,6 +38,7 @@ export const ResponsiveLayout = ({ shell }: ResponsiveLayoutProps) => {
     return (
         <>
             <ResponsiveLayoutBase shell={shell} />
+            <ContextMenuRoot />
             <LayoutHotkeys />
             <GarbageCollection />
         </>

@@ -6,6 +6,8 @@ import { Link, NavLink, useNavigate } from 'react-router';
 
 import styles from './collapsed-sidebar.module.css';
 
+import { offlineRoutes, useOffline } from '/@/renderer/features/offline-songs/offline-context';
+import { OfflineSidebar } from '/@/renderer/features/offline-songs/offline-sidebar';
 import { useScanStatus } from '/@/renderer/features/shared/hooks/use-scan-status';
 import { CollapsedSidebarButton } from '/@/renderer/features/sidebar/components/collapsed-sidebar-button';
 import { CollapsedSidebarItem } from '/@/renderer/features/sidebar/components/collapsed-sidebar-item';
@@ -38,6 +40,7 @@ export const CollapsedSidebar = () => {
     const { windowBarStyle } = useWindowSettings();
     const sidebarCollapsedNavigation = useSidebarCollapsedNavigation();
     const sidebarItems = useSidebarItems();
+    const offline = useOffline();
     const sidebarPlaylistList = useSidebarPlaylistList();
     const { isScanning } = useScanStatus();
 
@@ -47,6 +50,7 @@ export const CollapsedSidebar = () => {
             Artists: t('page.sidebar.albumArtists').replace(' ', '\n'),
             'Artists-all': t('page.sidebar.artists'),
             Collections: t('page.sidebar.collections'),
+            Downloads: t('page.offlineSongs.title'),
             Favorites: t('page.sidebar.favorites'),
             Folders: t('page.sidebar.folders'),
             Genres: t('page.sidebar.genres'),
@@ -68,13 +72,14 @@ export const CollapsedSidebar = () => {
             .filter((item) => !item.disabled)
             .map((item) => ({
                 ...item,
+                disabled: !!offline && !offlineRoutes.includes(item.route),
                 label:
                     translatedSidebarItemMap[item.id as keyof typeof translatedSidebarItemMap] ??
                     item.label,
             }));
 
         return items;
-    }, [sidebarItems, translatedSidebarItemMap]);
+    }, [offline, sidebarItems, translatedSidebarItemMap]);
 
     return (
         <motion.div
@@ -84,6 +89,17 @@ export const CollapsedSidebar = () => {
                 [styles.web]: windowBarStyle === Platform.WEB,
             })}
         >
+            {offline && (
+                <CollapsedSidebarButton
+                    aria-label={t('common.retry')}
+                    loading={offline.checking}
+                    onClick={offline.retry}
+                    style={{ flexShrink: 0, height: '3rem' }}
+                    tooltip={{ label: t('common.retry') }}
+                >
+                    <Icon icon="refresh" size="xl" />
+                </CollapsedSidebarButton>
+            )}
             <ScrollArea>
                 {sidebarCollapsedNavigation && (
                     <Group gap={0} grow>
@@ -121,7 +137,7 @@ export const CollapsedSidebar = () => {
                 </DropdownMenu>
                 {sidebarItemsWithRoute.map((item) =>
                     item.id === 'Collections' ? (
-                        collections && collections.length > 0 ? (
+                        !offline && collections && collections.length > 0 ? (
                             <DropdownMenu key={item.id} offset={0} position="right-end">
                                 <DropdownMenu.Target>
                                     <CollapsedSidebarItem
@@ -169,6 +185,7 @@ export const CollapsedSidebar = () => {
                         <CollapsedSidebarItem
                             activeIcon={<SidebarIcon active route={item.route} size="25" />}
                             component={NavLink}
+                            disabled={item.disabled}
                             icon={<SidebarIcon route={item.route} size="25" />}
                             key={item.id}
                             label={item.label}
@@ -177,7 +194,8 @@ export const CollapsedSidebar = () => {
                         />
                     ),
                 )}
-                {sidebarPlaylistList && <CollapsedSidebarPlaylistList />}
+                {sidebarPlaylistList &&
+                    (offline ? <OfflineSidebar collapsed /> : <CollapsedSidebarPlaylistList />)}
             </ScrollArea>
         </motion.div>
     );

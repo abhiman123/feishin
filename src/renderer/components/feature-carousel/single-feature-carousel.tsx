@@ -7,6 +7,7 @@ import { generatePath, Link } from 'react-router';
 import styles from './feature-carousel.module.css';
 
 import { ItemImage, useItemImageUrl } from '/@/renderer/components/item-image/item-image';
+import { useOffline } from '/@/renderer/features/offline-songs/offline-context';
 import { usePlayer } from '/@/renderer/features/player/context/player-context';
 import { BackgroundOverlay } from '/@/renderer/features/shared/components/library-background-overlay';
 import { calculateTitleSize } from '/@/renderer/features/shared/components/library-header';
@@ -65,8 +66,10 @@ interface SingleFeatureCarouselProps {
 // const CAROUSEL_AUTOPLAY_INTERVAL = 10000;
 
 const CarouselItem = ({ album }: CarouselItemProps) => {
+    const offline = useOffline();
     const imageUrl = useItemImageUrl({
         id: album.imageId || undefined,
+        imageUrl: offline ? album.imageUrl : undefined,
         itemType: LibraryItem.ALBUM,
         type: 'itemCard',
     });
@@ -78,9 +81,13 @@ const CarouselItem = ({ album }: CarouselItemProps) => {
     });
 
     const server = useCurrentServer();
-    const { addToQueueByFetch } = usePlayer();
+    const { addToQueueByData, addToQueueByFetch } = usePlayer();
 
     const handlePlay = (type: Play) => {
+        if (offline) {
+            if (album.songs?.length) addToQueueByData(album.songs, type);
+            return;
+        }
         if (!server?.id) return;
         addToQueueByFetch(server.id, [album.id], LibraryItem.ALBUM, type);
     };
@@ -106,7 +113,7 @@ const CarouselItem = ({ album }: CarouselItemProps) => {
             <BackgroundOverlay backgroundColor={backgroundColor} opacity={0.7} />
             <Link
                 className={styles.carouselLink}
-                state={{ item: album }}
+                state={offline ? undefined : { item: album }}
                 to={generatePath(AppRoute.LIBRARY_ALBUMS_DETAIL, {
                     albumId: album.id,
                 })}
@@ -124,6 +131,7 @@ const CarouselItem = ({ album }: CarouselItemProps) => {
                             fetchPriority="high"
                             id={album.imageId}
                             itemType={LibraryItem.ALBUM}
+                            src={offline ? imageUrl : undefined}
                             thumbHash={album.thumbHash}
                             type="itemCard"
                         />
@@ -288,7 +296,7 @@ export const SingleFeatureCarousel = ({ data, onNearEnd }: SingleFeatureCarousel
         return null;
     }
 
-    const currentAlbum = data[currentIndex];
+    const currentAlbum = data[currentIndex] ?? data[0];
 
     return (
         <div

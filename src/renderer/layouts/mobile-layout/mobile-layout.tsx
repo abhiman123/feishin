@@ -1,11 +1,12 @@
 import clsx from 'clsx';
 import { AnimatePresence } from 'motion/react';
 import { Suspense } from 'react';
-import { Outlet } from 'react-router';
+import { useTranslation } from 'react-i18next';
 
 import styles from './mobile-layout.module.css';
 
-import { ContextMenuController } from '/@/renderer/features/context-menu/context-menu-controller';
+import { LibraryOutlet } from '/@/renderer/features/offline-songs/library-outlet';
+import { useOffline } from '/@/renderer/features/offline-songs/offline-context';
 import { FullScreenVisualizer } from '/@/renderer/features/player/components/full-screen-visualizer';
 import { MobileFullscreenPlayer } from '/@/renderer/features/player/components/mobile-fullscreen-player';
 import { MobileSidebar } from '/@/renderer/features/sidebar/components/mobile-sidebar';
@@ -23,6 +24,8 @@ interface MobileLayoutProps {
 }
 
 export const MobileLayout = ({ shell }: MobileLayoutProps) => {
+    const offline = useOffline();
+    const { t } = useTranslation();
     const [sidebarOpened, { close: closeSidebar, open: openSidebar }] = useDisclosure(false);
     const {
         expanded: isFullScreenPlayerExpanded,
@@ -50,9 +53,21 @@ export const MobileLayout = ({ shell }: MobileLayoutProps) => {
                         variant="subtle"
                     />
                 )}
+                {offline && (
+                    <ActionIcon
+                        aria-label={t('common.retry')}
+                        className={styles.drawerButton}
+                        icon="refresh"
+                        loading={offline.checking}
+                        onClick={offline.retry}
+                        size="lg"
+                        style={{ left: '4rem' }}
+                        tooltip={{ label: t('common.retry') }}
+                    />
+                )}
                 <main className={styles.mainContent}>
                     <Suspense fallback={<Spinner container />}>
-                        <Outlet />
+                        <LibraryOutlet />
                     </Suspense>
                 </main>
                 <PlayerBar />
@@ -92,7 +107,6 @@ export const MobileLayout = ({ shell }: MobileLayoutProps) => {
                     </div>
                 )}
             </AnimatePresence>
-            <ContextMenuController.Root />
         </>
     );
 };

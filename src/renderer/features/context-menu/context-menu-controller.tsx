@@ -1,8 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { createCallable } from 'react-call';
-import { useParams } from 'react-router';
+import type { EventMap } from '/@/renderer/events/events';
 
+import { useLayoutEffect, useRef, useState } from 'react';
+
+import { eventEmitter } from '/@/renderer/events/event-emitter';
 import { AlbumArtistContextMenu } from '/@/renderer/features/context-menu/menus/album-artist-context-menu';
 import { AlbumContextMenu } from '/@/renderer/features/context-menu/menus/album-context-menu';
 import { ArtistContextMenu } from '/@/renderer/features/context-menu/menus/artist-context-menu';
@@ -30,69 +30,67 @@ interface ContextMenuControllerProps {
     event: React.MouseEvent<unknown>;
 }
 
-export const ContextMenuController = createCallable<ContextMenuControllerProps, void>(
-    ({ call, cmd, event }) => {
-        const { libraryId } = useParams() as { libraryId: string };
-        const queryClient = useQueryClient();
+type MenuRequest = EventMap['CONTEXT_MENU_OPEN'];
 
-        const triggerRef = useRef<HTMLDivElement>(null);
-        const isExecuted = useRef<boolean>(false);
-
-        useEffect(() => {
-            if (isExecuted.current) {
-                return;
-            }
-
-            if (!triggerRef.current) {
-                return;
-            }
-
-            const handleContextMenu = () => {
-                event.preventDefault();
-
-                triggerRef.current?.dispatchEvent(
-                    new MouseEvent('contextmenu', {
-                        bubbles: true,
-                        clientX: event.clientX,
-                        clientY: event.clientY,
-                    }),
-                );
-            };
-
-            isExecuted.current = true;
-
-            handleContextMenu();
-        }, [call, cmd, event, event.clientX, event.clientY, libraryId, queryClient]);
-
-        return (
-            <ContextMenu>
-                <ContextMenu.Target>
-                    <div
-                        ref={triggerRef}
-                        style={{
-                            height: 0,
-                            left: 0,
-                            pointerEvents: 'none',
-                            position: 'absolute',
-                            top: 0,
-                            userSelect: 'none',
-                            width: 0,
-                        }}
-                    />
-                </ContextMenu.Target>
-                {cmd.type === LibraryItem.QUEUE_SONG && <QueueContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.ALBUM && <AlbumContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.ALBUM_ARTIST && <AlbumArtistContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.ARTIST && <ArtistContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.FOLDER && <FolderContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.GENRE && <GenreContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.PLAYLIST && <PlaylistContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.PLAYLIST_SONG && <PlaylistSongContextMenu {...cmd} />}
-                {cmd.type === LibraryItem.SONG && <SongContextMenu {...cmd} />}
-            </ContextMenu>
-        );
+export const ContextMenuController = {
+    call: ({ cmd, event }: ContextMenuControllerProps) => {
+        event.preventDefault();
+        eventEmitter.emit('CONTEXT_MENU_OPEN', {
+            clientX: event.clientX,
+            clientY: event.clientY,
+            cmd,
+        });
     },
-);
+};
+
+export const ContextMenuRoot = () => {
+    const [menu, setMenu] = useState<(MenuRequest & { key: number }) | null>(null);
+    useLayoutEffect(() => {
+        const open = (request: MenuRequest) =>
+            setMenu((previous) => ({ ...request, key: (previous?.key ?? 0) + 1 }));
+        eventEmitter.on('CONTEXT_MENU_OPEN', open);
+        return () => eventEmitter.off('CONTEXT_MENU_OPEN', open);
+    }, []);
+    return menu ? <ActiveMenu key={menu.key} request={menu} /> : null;
+};
+
+const ActiveMenu = ({ request }: { request: MenuRequest }) => {
+    const { clientX, clientY, cmd } = request;
+    const triggerRef = useRef<HTMLDivElement>(null);
+    useLayoutEffect(() => {
+        triggerRef.current?.dispatchEvent(
+            new MouseEvent('contextmenu', { bubbles: true, clientX, clientY }),
+        );
+    }, [clientX, clientY]);
+
+    return (
+        <ContextMenu>
+            <ContextMenu.Target>
+                <div
+                    ref={triggerRef}
+                    style={{
+                        height: 0,
+                        left: 0,
+                        pointerEvents: 'none',
+                        position: 'absolute',
+                        top: 0,
+                        userSelect: 'none',
+                        width: 0,
+                    }}
+                />
+            </ContextMenu.Target>
+            {cmd.type === LibraryItem.QUEUE_SONG && <QueueContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.ALBUM && <AlbumContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.ALBUM_ARTIST && <AlbumArtistContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.ARTIST && <ArtistContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.FOLDER && <FolderContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.GENRE && <GenreContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.PLAYLIST && <PlaylistContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.PLAYLIST_SONG && <PlaylistSongContextMenu {...cmd} />}
+            {cmd.type === LibraryItem.SONG && <SongContextMenu {...cmd} />}
+        </ContextMenu>
+    );
+};
 
 export type ContextMenuCommand =
     | AlbumArtistContextMenuProps

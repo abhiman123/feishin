@@ -2,6 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import { api } from '/@/renderer/api';
+import { queryKeys } from '/@/renderer/api/query-keys';
+import {
+    getOfflineSongUrl,
+    offlineSongs,
+} from '/@/renderer/features/offline-songs/offline-songs-api';
 import { TranscodingConfig } from '/@/renderer/store';
 import { QueueSong } from '/@/shared/types/domain-types';
 
@@ -17,8 +22,12 @@ export function useSongUrl(
 
     const { data: queryStreamUrl } = useQuery({
         enabled: Boolean(song?._serverId) && !shouldReusePrior,
-        queryFn: () =>
-            api.controller.getStreamUrl({
+        networkMode: offlineSongs ? 'always' : 'online',
+        queryFn: async () => {
+            const localUrl = await getOfflineSongUrl(song!._serverId, song!.id);
+            if (localUrl) return localUrl;
+
+            return api.controller.getStreamUrl({
                 apiClientProps: { serverId: song!._serverId },
                 query: {
                     bitrate: transcode.bitrate,
@@ -27,11 +36,10 @@ export function useSongUrl(
                     maxSampleRate: transcode.maxSampleRate,
                     transcode: transcode.enabled ?? false,
                 },
-            }),
+            });
+        },
         queryKey: [
-            song?._serverId,
-            'stream-url',
-            song?.id,
+            ...queryKeys.songs.stream(song?._serverId, song?.id),
             shouldReusePrior ? 'reuse-prior' : transcode.bitrate,
             shouldReusePrior ? 'reuse-prior' : transcode.format,
             shouldReusePrior ? 'reuse-prior' : transcode.maxSampleRate,
@@ -88,3 +96,6 @@ export const getSongUrl = async (
 
     return url;
 };
+
+export const getMpvSongUrl = async (song: QueueSong, transcode: Partial<TranscodingConfig>) =>
+    (await getOfflineSongUrl(song._serverId, song.id, true)) ?? getSongUrl(song, transcode, true);
