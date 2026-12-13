@@ -1,8 +1,13 @@
 import isElectron from 'is-electron';
 
+import { androidStorage, isAndroidBuild } from '/@/renderer/features/offline-songs/android-storage';
 import { logger } from '/@/renderer/utils/logger';
 
-export const offlineSongs = isElectron() ? window.api?.offlineSongs : undefined;
+export const offlineSongs = isElectron()
+    ? window.api?.offlineSongs
+    : isAndroidBuild
+      ? androidStorage
+      : undefined;
 
 export const offlineSongsKey = (serverId: string) => [serverId, 'offline-songs'] as const;
 

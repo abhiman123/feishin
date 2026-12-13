@@ -1,0 +1,38 @@
+name: Build Android APK
+on:
+    workflow_dispatch:
+    push:
+        branches: [development, android-handoff]
+        paths: ['android/**', '.github/workflows/android.yml']
+permissions:
+    contents: read
+jobs:
+    apk:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: 17
+            - uses: android-actions/setup-android@v3
+            - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+            - run: pnpm install --frozen-lockfile
+              env:
+                  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+            - run: bash android/build.sh
+              env:
+                  NODE_OPTIONS: --max-old-space-size=5120
+                  FEISHIN_SIGNING_KEY: ${{ secrets.FEISHIN_SIGNING_KEY }}
+                  FEISHIN_KEY_PASSWORD: ${{ secrets.FEISHIN_KEY_PASSWORD }}
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: Feishin-Android
+                  path: dist/Feishin-Android.apk
+                  if-no-files-found: error

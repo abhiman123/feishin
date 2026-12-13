@@ -162,9 +162,10 @@ export const OfflineHome = ({ songs }: { songs: Song[] }) => {
             <OfflineSidebar />
         </Accordion>
     );
-    if (pathname === AppRoute.PLAYLISTS) return <ScrollArea h="100%">{playlistList}</ScrollArea>;
+    if (pathname === AppRoute.PLAYLISTS)
+        return <ScrollArea style={{ height: '100%' }}>{playlistList}</ScrollArea>;
     return (
-        <ScrollArea h="100%">
+        <ScrollArea style={{ height: '100%' }}>
             <LibraryContainer>
                 <Stack gap="2xl" mb="5rem" pt="3rem" px="2rem" ref={container.ref}>
                     {feature && featured.length > 0 && <SingleFeatureCarousel data={featured} />}

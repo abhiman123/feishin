@@ -14,6 +14,7 @@ import { AutoDJHook } from '/@/renderer/features/player/hooks/use-auto-dj';
 import { AutosaveHook } from '/@/renderer/features/player/hooks/use-autosave';
 import { MediaSessionHook } from '/@/renderer/features/player/hooks/use-media-session';
 import { MPRISHook } from '/@/renderer/features/player/hooks/use-mpris';
+import { PlaybackHandoff } from '/@/renderer/features/player/hooks/use-playback-handoff';
 import { PlaybackHotkeysHook } from '/@/renderer/features/player/hooks/use-playback-hotkeys';
 import { PowerSaveBlockerHook } from '/@/renderer/features/player/hooks/use-power-save-blocker';
 import {
@@ -154,6 +155,7 @@ export const AudioPlayers = () => {
             <RadioMetadataHook />
             <VisualizerSystemAudioBridgeHook />
             <AutosaveHook />
+            <PlaybackHandoff />
             <AudioPlayersContent
                 audioContext={audioContext}
                 audioDeviceId={audioDeviceId}

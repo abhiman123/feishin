@@ -6,6 +6,7 @@ import { memo, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n, { languages } from '/@/i18n/i18n';
+import { useHandoffSupported } from '/@/renderer/features/player/hooks/use-handoff-supported';
 import { ImageResolutionSettings } from '/@/renderer/features/settings/components/general/art-resolution-settings';
 import {
     ArtistReleaseTypeSettings,
@@ -139,6 +140,7 @@ if (isElectron()) {
 
 export const ApplicationSettings = memo(() => {
     const { t } = useTranslation();
+    const handoffSupported = useHandoffSupported();
     const settings = useGeneralSettings();
     const fontSettings = useFontSettings();
     const { setSettings } = useSettingsStoreActions();
@@ -764,8 +766,25 @@ export const ApplicationSettings = memo(() => {
         {
             control: (
                 <Switch
+                    aria-label={t('setting.playbackHandoff')}
+                    checked={!!settings.playbackHandoff}
+                    onChange={(event) =>
+                        setSettings({
+                            general: { ...settings, playbackHandoff: event.currentTarget.checked },
+                        })
+                    }
+                />
+            ),
+            description: t('setting.playbackHandoff', { context: 'description' }),
+            isHidden: !handoffSupported,
+            title: t('setting.playbackHandoff'),
+        },
+        {
+            control: (
+                <Switch
                     aria-label={t('setting.autosave')}
                     defaultChecked={settings.autoSave.enabled}
+                    disabled={handoffSupported && settings.playbackHandoff}
                     onChange={(e) => {
                         setSettings({
                             general: {

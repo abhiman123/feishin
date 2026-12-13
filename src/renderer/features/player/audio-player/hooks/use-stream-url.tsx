@@ -45,7 +45,7 @@ export function useSongUrl(
             shouldReusePrior ? 'reuse-prior' : transcode.maxSampleRate,
             shouldReusePrior ? 'reuse-prior' : transcode.enabled,
         ] as const,
-        staleTime: 60 * 1000,
+        staleTime: import.meta.env.VITE_FEISHIN_ANDROID === 'true' ? 0 : 60 * 1000,
     });
 
     useEffect(() => {

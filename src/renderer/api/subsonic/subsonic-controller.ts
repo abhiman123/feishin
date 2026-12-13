@@ -2294,7 +2294,10 @@ export const SubsonicController: InternalControllerEndpoint = {
     },
     savePlayQueue: async ({ apiClientProps, query }) => {
         if (hasFeature(apiClientProps.server, ServerFeature.SERVER_PLAY_QUEUE)) {
-            const res = await ssApiClient(apiClientProps).savePlayQueueByIndex({
+            const res = await ssApiClient({
+                ...apiClientProps,
+                clientName: query.handoffClient,
+            }).savePlayQueueByIndex({
                 query: {
                     currentIndex:
                         query.currentIndex !== undefined && query.currentIndex < query.songs.length

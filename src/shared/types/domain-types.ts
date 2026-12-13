@@ -1940,6 +1940,7 @@ export type SaveQueueArgs = BaseEndpointArgs & {
 
 export type SaveQueueQuery = {
     currentIndex?: number;
+    handoffClient?: string;
     positionMs?: number;
     songs: string[];
 };

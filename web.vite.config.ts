@@ -76,6 +76,7 @@ export default defineConfig({
                 // The PWA will not be shown during development
                 enabled: false,
             },
+            disable: process.env.VITE_FEISHIN_ANDROID === 'true',
             filename: 'assets/sw.js',
             injectRegister: 'inline',
             manifest: {

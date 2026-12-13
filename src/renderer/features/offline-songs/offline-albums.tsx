@@ -192,7 +192,7 @@ export const OfflineAlbums = ({ songs }: { songs: Song[] }) => {
             </FilterBar>
             <ListWithSidebarContainer>
                 <ListWithSidebarContainer.Sidebar>
-                    <ScrollArea h="100%">
+                    <ScrollArea style={{ height: '100%' }}>
                         <Stack p="md">
                             <Group justify="space-between">
                                 <Text fw={600} size="lg">

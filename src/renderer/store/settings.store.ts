@@ -21,6 +21,7 @@ import {
     PLAYLIST_TABLE_COLUMNS,
     SONG_TABLE_COLUMNS,
 } from '/@/renderer/components/item-list/item-table-list/default-columns';
+import { isAndroidBuild } from '/@/renderer/features/offline-songs/android-storage';
 import { audiomotionanalyzerPresets } from '/@/renderer/features/visualizer/components/audiomotionanalyzer/presets';
 import { AppRoute } from '/@/renderer/router/routes';
 import { getEnvSettingsOverrides } from '/@/renderer/store/env-settings-overrides';
@@ -557,6 +558,7 @@ export const GeneralSettingsSchema = z.object({
     passwordStore: z.string().optional(),
     pathReplace: z.string(),
     pathReplaceWith: z.string(),
+    playbackHandoff: z.boolean().default(false),
     playButtonBehavior: z.nativeEnum(Play),
     playerbarOpenDrawer: z.boolean(),
     playerbarSlider: PlayerbarSliderSchema,
@@ -1382,6 +1384,7 @@ const initialState: SettingsState = {
         passwordStore: undefined,
         pathReplace: '',
         pathReplaceWith: '',
+        playbackHandoff: false,
         playButtonBehavior: Play.NOW,
         playerbarOpenDrawer: false,
         playerbarSlider: {
@@ -3137,7 +3140,9 @@ const downloadsItem = {
 export const useSidebarItems = () =>
     useSettingsStore((state) => {
         const items = state.general.sidebarItems;
-        return isElectron() && window.api?.offlineSongs ? [...items, downloadsItem] : items;
+        return isAndroidBuild || (isElectron() && window.api?.offlineSongs)
+            ? [...items, downloadsItem]
+            : items;
     }, shallow);
 
 export const usePlayerItems = () => useSettingsStore((state) => state.general.playerItems, shallow);

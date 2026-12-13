@@ -107,7 +107,7 @@ const OfflineSongsRoute = () => {
     return (
         <AnimatedPage>
             <PageHeader />
-            <ScrollArea h="100%">
+            <ScrollArea style={{ height: '100%' }}>
                 <Stack gap="md" p="md">
                     <Group justify="space-between">
                         <Text component="h1" fw={700} size="xl">
